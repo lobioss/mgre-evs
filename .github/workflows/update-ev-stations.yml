@@ -3,53 +3,92 @@ name: Update EV Stations
 on:
   workflow_dispatch:
   schedule:
-    # 05:00 Thailand time (UTC+7) = 22:00 UTC of the previous day.
+    # 05:00 Thailand time (05:00 UTC)
     - cron: "0 22 * * *"
 
 permissions:
   contents: write
 
 concurrency:
-  group: ev-stations-sync
+  group: update-ev-stations
   cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
     env:
-      # Set this repository variable to "true" only after confirming
-      # that automated retrieval and reuse are permitted by the data provider.
       EV_STATIONS_SYNC_ENABLED: ${{ vars.EV_STATIONS_SYNC_ENABLED }}
       EV_STATIONS_SOURCE_URL: ${{ vars.EV_STATIONS_SOURCE_URL }}
+      EV_STATIONS_SOURCE_NAME: external_json
+      EV_STATIONS_OUTPUT_DIR: data/ev-stations
+      EV_STATIONS_TIMEOUT: "30"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Fetch and validate EV station JSON
-        run: python scripts/fetch_ev_stations.py
-
-      
-      - name: Commit updated data
-        if: success()
+      - name: Validate configuration
+        shell: bash
         run: |
-          if [ ! -d "data/ev-stations" ]; then
-            echo "::error::EV station data directory was not created."
+          if [ "${EV_STATIONS_SYNC_ENABLED,,}" != "true" ]; then
+            echo "::error::Repository variable EV_STATIONS_SYNC_ENABLED must be set to true."
             exit 1
           fi
+
+          if [ -z "$EV_STATIONS_SOURCE_URL" ]; then
+            echo "::error::Repository variable EV_STATIONS_SOURCE_URL is missing."
+            exit 1
+          fi
+
+          case "$EV_STATIONS_SOURCE_URL" in
+            https://*|http://*) ;;
+            *)
+              echo "::error::EV_STATIONS_SOURCE_URL must start with http:// or https://."
+              exit 1
+              ;;
+          esac
+
+      - name: Fetch EV station data
+        run: python scripts/fetch_ev_stations.py
+
+      - name: Verify generated files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for file in \
+            data/ev-stations/stations.raw.json \
+            data/ev-stations/stations.normalized.json \
+            data/ev-stations/metadata.json
+          do
+            if [ ! -s "$file" ]; then
+              echo "::error::Expected output file is missing or empty: $file"
+              exit 1
+            fi
+            echo "Verified: $file"
+          done
+
+      - name: Commit updated data
+        shell: bash
+        run: |
+          set -euo pipefail
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add -A data/ev-stations/
+          git add data/ev-stations/
 
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No data changes to commit."
           else
             git commit -m "Update EV station data"
             git push
