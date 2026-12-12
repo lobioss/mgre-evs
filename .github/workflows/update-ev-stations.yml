@@ -1,0 +1,47 @@
+name: Update EV Stations
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 05:00 Thailand time (UTC+7) = 22:00 UTC of the previous day.
+    - cron: "0 22 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ev-stations-sync
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Set this repository variable to "true" only after confirming
+      # that automated retrieval and reuse are permitted by the data provider.
+      EV_STATIONS_SYNC_ENABLED: ${{ vars.EV_STATIONS_SYNC_ENABLED }}
+      EV_STATIONS_SOURCE_URL: ${{ vars.EV_STATIONS_SOURCE_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and validate EV station JSON
+        run: python scripts/fetch_ev_stations.py
+
+      - name: Commit updated station data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ev-stations/
+          if git diff --cached --quiet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git commit -m "data: update EV stations"
+          git push
