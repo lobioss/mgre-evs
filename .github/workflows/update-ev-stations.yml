@@ -3,8 +3,8 @@ name: Update EV Stations
 on:
   workflow_dispatch:
   schedule:
-    # 05:00 Thailand time (05:00 UTC)
-    - cron: "0 22 * * *"
+    # 09:00 Thailand time (02:00 UTC)
+    - cron: "0 2 * * *"
 
 permissions:
   contents: write
@@ -24,6 +24,7 @@ jobs:
       EV_STATIONS_SOURCE_NAME: external_json
       EV_STATIONS_OUTPUT_DIR: data/ev-stations
       EV_STATIONS_TIMEOUT: "30"
+      EV_STATIONS_RETRIES: "2"
 
     steps:
       - name: Checkout repository
@@ -39,8 +40,10 @@ jobs:
       - name: Validate configuration
         shell: bash
         run: |
+          set -euo pipefail
+
           if [ "${EV_STATIONS_SYNC_ENABLED,,}" != "true" ]; then
-            echo "::error::Repository variable EV_STATIONS_SYNC_ENABLED must be set to true."
+            echo "::error::Set repository variable EV_STATIONS_SYNC_ENABLED to true."
             exit 1
           fi
 
@@ -52,13 +55,15 @@ jobs:
           case "$EV_STATIONS_SOURCE_URL" in
             https://*|http://*) ;;
             *)
-              echo "::error::EV_STATIONS_SOURCE_URL must start with http:// or https://."
+              echo "::error::EV_STATIONS_SOURCE_URL must be an HTTP(S) URL."
               exit 1
               ;;
           esac
 
-      - name: Fetch EV station data
-        run: python scripts/fetch_ev_stations.py
+      - name: Fetch and normalize EV station data
+        env:
+          EV_STATIONS_API_TOKEN: ${{ secrets.EV_STATIONS_API_TOKEN }}
+        run: python -u scripts/fetch_ev_stations.py
 
       - name: Verify generated files
         shell: bash
@@ -71,10 +76,10 @@ jobs:
             data/ev-stations/metadata.json
           do
             if [ ! -s "$file" ]; then
-              echo "::error::Expected output file is missing or empty: $file"
+              echo "::error::Fetch step succeeded but expected output is missing or empty: $file"
               exit 1
             fi
-            echo "Verified: $file"
+            echo "Verified: $file ($(wc -c < "$file") bytes)"
           done
 
       - name: Commit updated data
