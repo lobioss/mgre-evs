@@ -1,0 +1,25 @@
+{
+  "source": "https://www.calxco.com/ev/stations.json",
+  "har_file": "www.calxco.com(1).har",
+  "har_captured_at_utc": "2026-12-12T05:46:54.293Z",
+  "har_captured_at_thailand": "2026-12-12 12:46:54 +07:00",
+  "http_status": 200,
+  "source_updated": "2026-12-09",
+  "price_date": "2026-11-24",
+  "station_count": 7537,
+  "valid_coordinate_count": 7520,
+  "invalid_or_missing_coordinate_count": 17,
+  "row_length_distribution": {
+    "13": 6212,
+    "11": 1252,
+    "12": 73
+  },
+  "province_count": 77,
+  "provider_count": 51,
+  "field_notes": {
+    "has_dc_candidate": "Source field 7 (1-based); candidate flag only, not confirmed DC classification.",
+    "raw_field_9": "Unknown source field; preserved without interpretation.",
+    "raw_field_12": "Unknown source field; preserved without interpretation.",
+    "raw_row": "Original positional row preserved exactly."
+  }
+}
